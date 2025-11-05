@@ -47,7 +47,7 @@ class ModuleSolution:
 def calculate_fitness(modules: List[ModuleInfo], category: ModuleCategory,
                       prioritized_attrs: Optional[List[str]] = None) -> float:
     """Independent fitness calculation function."""
-    if not modules or len(set(m.uuid for m in modules)) < 4: return 0.0
+    if not modules or len(set(m.uuid for m in modules)) < 3: return 0.0
     attr_breakdown = {}
     for module in modules:
         for part in module.parts:
@@ -95,9 +95,9 @@ def run_single_ga_campaign(
     # 辅助函数嵌套在这里，不需要被序列化
     def _initialize_population(pool, size):
         population, seen = [], set()
-        if len(pool) < 4: return []
+        if len(pool) < 3: return []
         try:
-            max_possible_combinations = math.comb(len(pool), 4)
+            max_possible_combinations = math.comb(len(pool), 3)
         except AttributeError:
             def combinations(n, k):
                 if k < 0 or k > n: return 0
@@ -107,11 +107,11 @@ def run_single_ga_campaign(
                 for i in range(k):
                     res = res * (n - i) // (i + 1)
                 return res
-            max_possible_combinations = combinations(len(pool), 4)
+            max_possible_combinations = combinations(len(pool), 3)
         target_size = min(size, max_possible_combinations)
         if target_size == 0: return []
         while len(population) < target_size:
-            selected_modules = random.sample(pool, 4)
+            selected_modules = random.sample(pool, 3)
             solution = ModuleSolution(modules=selected_modules)
             combo_id = solution.get_combination_id()
             if combo_id not in seen:
@@ -126,10 +126,10 @@ def run_single_ga_campaign(
 
     def _crossover(p1, p2):
         if random.random() > ga_params['crossover_rate']: return deepcopy(p1), deepcopy(p2)
-        child1_mods = p1.modules[:2] + [m for m in p2.modules if m.uuid not in {mod.uuid for mod in p1.modules[:2]}][:2]
-        child2_mods = p2.modules[:2] + [m for m in p1.modules if m.uuid not in {mod.uuid for mod in p2.modules[:2]}][:2]
-        return (ModuleSolution(modules=child1_mods) if len(child1_mods) == 4 else deepcopy(p1),
-                ModuleSolution(modules=child2_mods) if len(child2_mods) == 4 else deepcopy(p2))
+        child1_mods = p1.modules[:2] + [m for m in p2.modules if m.uuid not in {mod.uuid for mod in p1.modules[:2]}][:1]
+        child2_mods = p2.modules[:2] + [m for m in p1.modules if m.uuid not in {mod.uuid for mod in p2.modules[:2]}][:1]
+        return (ModuleSolution(modules=child1_mods) if len(child1_mods) == 3 else deepcopy(p1),
+                ModuleSolution(modules=child2_mods) if len(child2_mods) == 3 else deepcopy(p2))
 
     def _mutate(solution, pool):
         if random.random() > ga_params['mutation_rate']: return
@@ -305,15 +305,15 @@ class ModuleOptimizer:
 
         if not self._preliminary_check(module_pool, prioritized_attrs): return []
         candidate_modules = self.prefilter_modules(module_pool)
-        if len(candidate_modules) < 4:
-            self.logger.warning("Less than 4 modules after pre-filtering, unable to form valid combinations.")
+        if len(candidate_modules) < 3:
+            self.logger.warning("Less than 3 modules after pre-filtering, unable to form valid combinations.")
             return []
 
         high_quality_modules = [m for m in candidate_modules if sum(p.value for p in m.parts) >= self.quality_threshold]
         low_quality_modules = [m for m in candidate_modules if sum(p.value for p in m.parts) < self.quality_threshold]
         self.logger.info(f"Module pooling completed: {len(high_quality_modules)} high-quality modules, {len(low_quality_modules)} low-quality modules.")
-        if len(high_quality_modules) < 4:
-            self.logger.warning("Less than 4 high-quality modules, using all candidate modules for optimization.")
+        if len(high_quality_modules) < 3:
+            self.logger.warning("Less than 3 high-quality modules, using all candidate modules for optimization.")
             high_quality_modules = candidate_modules
             low_quality_modules = []
 
